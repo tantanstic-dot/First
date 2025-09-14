@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Feed Shero!</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .drag-over {
+            border-style: dashed !important;
+            border-color: #34d399 !important;
+            transform: scale(1.02);
+        }
+        #dog-food {
+            /* This is critical to prevent the browser from hijacking the touch gesture */
+            touch-action: none;
+            user-select: none; /* Prevents text selection on drag */
+        }
+    </style>
+</head>
+<body class="bg-sky-100 flex flex-col items-center justify-center min-h-screen p-4 transition-colors duration-500">
+    <div id="game-container" class="bg-white rounded-2xl shadow-xl p-6 md:p-10 w-full max-w-4xl text-center">
+        <div id="header">
+            <h1 class="text-3xl md:text-5xl font-bold text-slate-800">Shero is Hungry!</h1>
+            <p id="instruction" class="text-slate-600 mt-2 text-lg">Drag the food to Shero's bowl to feed him.</p>
+        </div>
+        <div class="mt-8 flex flex-col md:flex-row items-center justify-around gap-8 min-h-[400px]">
+            <div id="shero-container" class="transition-transform duration-300">
+                <img src="Shero cry.jpg" id="shero-image" class="rounded-xl border-4 border-transparent shadow-md max-w-xs w-full md:max-w-sm" alt="A crying dog named Shero">
+            </div>
+            <div id="food-container" class="cursor-grab transition-transform duration-200 active:cursor-grabbing active:scale-110">
+                <img src="Dog_Food-removebg-preview.png" id="dog-food" draggable="true" class="w-40 md:w-48" alt="A can of dog food">
+            </div>
+        </div>
+        <div class="mt-6">
+            <button id="next-button" class="hidden bg-emerald-500 text-white font-bold py-3 px-8 rounded-lg text-xl shadow-lg hover:bg-emerald-600 transition-all transform hover:scale-105">
+                Next
+            </button>
+            <button id="finish-button" class="hidden bg-blue-500 text-white font-bold py-3 px-8 rounded-lg text-xl shadow-lg hover:bg-blue-600 transition-all transform hover:scale-105">
+                Finish
+            </button>
+        </div>
+    </div>
+    <div id="final-sequence-container" class="hidden fixed inset-0 bg-black flex items-center justify-center z-50">
+        <img id="final-gif" src="" alt="Final Sequence" class="max-w-full max-h-full rounded-lg">
+    </div>
+
+    <script>
+        const sheroContainer = document.getElementById('shero-container');
+        const sheroImage = document.getElementById('shero-image');
+        const dogFood = document.getElementById('dog-food');
+        const nextButton = document.getElementById('next-button');
+        const header = document.getElementById('header');
+        const instruction = document.getElementById('instruction');
+        const finishButton = document.getElementById('finish-button');
+        const gameContainer = document.getElementById('game-container');
+        const finalSequenceContainer = document.getElementById('final-sequence-container');
+        const finalGif = document.getElementById('final-gif');
+
+        const sheroCrySrc = 'Shero cry.jpg';
+        const sheroEatGifSrc = 'Sherooooooooooooooo.gif';
+        const sheroFullSrc = 'Shero full (1).jpg';
+        const thankYouGifSrc = 'T H A N K U.gif';
+        const finalSequenceGifSrc = 'Untitled video - Made with Clipchamp.gif';
+
+        const isOverlapping = (elem1, elem2) => {
+            const rect1 = elem1.getBoundingClientRect();
+            const rect2 = elem2.getBoundingClientRect();
+            return !(rect1.right < rect2.left || rect1.left > rect2.right || rect1.bottom < rect2.top || rect1.top > rect2.bottom);
+        };
+
+        function handleSuccessfulDrop() {
+            sheroImage.src = sheroEatGifSrc + '?t=' + new Date().getTime();
+            sheroImage.classList.remove('drag-over');
+            
+            // Hide the dog food and reset its transform property for any future state changes
+            dogFood.style.transition = 'opacity 0.5s ease';
+            dogFood.style.opacity = '0';
+            setTimeout(() => {
+                dogFood.classList.add('hidden');
+                dogFood.style.transform = ''; // Reset transform
+            }, 500);
+
+            instruction.textContent = "Great job! Shero is eating happily.";
+            nextButton.classList.remove('hidden');
+        }
+
+        // --- NEW, MORE RELIABLE TOUCH DRAGGING LOGIC ---
+
+        let isDragging = false;
+        let startX, startY;
+        let currentX = 0, currentY = 0;
+        let lastX = 0, lastY = 0;
+
+        function dragStart(e) {
+            e.preventDefault();
+            isDragging = true;
+            
+            // Use touch or mouse event properties
+            startX = (e.touches ? e.touches[0].clientX : e.clientX) - lastX;
+            startY = (e.touches ? e.touches[0].clientY : e.clientY) - lastY;
+            
+            dogFood.style.transition = 'none'; // Disable transitions during drag for instant feedback
+            dogFood.style.zIndex = '1000';
+            dogFood.style.transform = `${dogFood.style.transform} scale(1.1)`;
+        }
+
+        function drag(e) {
+            if (!isDragging) return;
+            e.preventDefault();
+            
+            currentX = (e.touches ? e.touches[0].clientX : e.clientX) - startX;
+            currentY = (e.touches ? e.touches[0].clientY : e.clientY) - startY;
+
+            // Apply movement via transform
+            dogFood.style.transform = `translate(${currentX}px, ${currentY}px) scale(1.1)`;
+
+            if (isOverlapping(dogFood, sheroContainer)) {
+                sheroImage.classList.add('drag-over');
+            } else {
+                sheroImage.classList.remove('drag-over');
+            }
+        }
+
+        function dragEnd(e) {
+            if (!isDragging) return;
+            isDragging = false;
+            
+            sheroImage.classList.remove('drag-over');
+            dogFood.style.zIndex = '';
+            dogFood.style.transition = 'transform 0.3s ease'; // Add transition for smooth snap-back
+
+            if (isOverlapping(dogFood, sheroContainer)) {
+                // Keep track of final position before hiding
+                lastX = currentX;
+                lastY = currentY;
+                handleSuccessfulDrop();
+            } else {
+                // Snap back to origin
+                currentX = 0;
+                currentY = 0;
+                lastX = 0;
+                lastY = 0;
+                dogFood.style.transform = 'translate(0px, 0px) scale(1)';
+            }
+        }
+        
+        // Mobile Touch Events
+        dogFood.addEventListener('touchstart', dragStart, { passive: false });
+        document.addEventListener('touchmove', drag, { passive: false });
+        document.addEventListener('touchend', dragEnd);
+
+        // Desktop Mouse Events (for good measure)
+        dogFood.addEventListener('mousedown', dragStart);
+        document.addEventListener('mousemove', drag);
+        document.addEventListener('mouseup', dragEnd);
+
+        // Prevent default browser drag behavior
+        dogFood.addEventListener('dragstart', (e) => e.preventDefault());
+
+
+        // --- Game Logic Buttons ---
+        nextButton.addEventListener('click', () => {
+            sheroImage.src = sheroFullSrc;
+            header.innerHTML = '<h1 class="text-3xl md:text-5xl font-bold text-slate-800">All Done!</h1>';
+            instruction.textContent = "Shero is full and taking a nap. Thanks for helping!";
+            nextButton.classList.add('hidden');
+            finishButton.classList.remove('hidden');
+        });
+
+        finishButton.addEventListener('click', () => {
+            gameContainer.classList.add('hidden');
+            document.body.classList.remove('bg-sky-100');
+            document.body.classList.add('bg-black');
+            finalSequenceContainer.classList.remove('hidden');
+            setTimeout(() => { finalGif.src = thankYouGifSrc + '?t=' + new Date().getTime(); }, 500);
+            setTimeout(() => {
+                finalGif.src = finalSequenceGifSrc + '?t=' + new Date().getTime();
+                setTimeout(() => { window.location.href = 'birthday-surprise.html'; }, 5000);
+            }, 2500);
+        });
+    </script>
+</body>
+</html>
